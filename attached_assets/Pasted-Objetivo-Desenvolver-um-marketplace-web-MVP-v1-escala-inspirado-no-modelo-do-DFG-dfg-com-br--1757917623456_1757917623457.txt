@@ -1,0 +1,275 @@
+Objetivo:
+Desenvolver um marketplace web (MVP → v1 → escala) inspirado no modelo do DFG (dfg.com.br). O marketplace terá foco em produtos digitais e virtuais (contas de jogos, chaves/keys, gold/itens, serviços digitais, entrega automática/manual). Entregar: protótipos (Figma ou HTML/CSS), backend com API REST/GraphQL, banco de dados, painel admin, painel vendedor, painel comprador, automações de entrega, integração de pagamentos, sistema de escrow/garantia, suporte por tickets e processo de moderação/antifraude.
+
+Referência de estudo (obrigatório):
+Analise o site de referência e as páginas públicas: homepage, categorias (contas, keys, gold), página “Como funciona”, exemplos de anúncios e seção de suporte/FAQ. (Ex.: referenciar o conteúdo real do dfg.com.br). 
+Reclame Aqui
++4
+DFG
++4
+DFG
++4
+
+1) Escopo funcional — lista priorizada (MVP primeiro)
+Core (MVP — obrigatório)
+
+Cadastro / login (email + senha) e login social (opcional)
+
+Perfil de usuário com tipos: comprador, vendedor (ou ambos)
+
+Painel do vendedor: criar/editar anúncios, gerenciar estoque, definir tipo de entrega (automática/manual), preços, tags, garantia (dias) e imagens.
+
+Página de listagem (categoria / busca / filtros: jogo, tipo de produto, preço, vendedor verificado, entrega automática/manual, garantia).
+
+Página de anúncio detalhada (descrição, screenshots, campo “detalhes técnicos” — ex.: login/senha, chave de produto, instruções). Exibir histórico de vendas e avaliações.
+
+Checkout: carrinho, checkout rápido, confirmação de pagamento.
+
+Sistema de pagamento e carteira interna (escrow): o pagamento do comprador fica retido até o prazo de garantia expirar ou até confirmação de entrega. (baseado no “como funciona” do site). 
+DFG
+
+Entrega de produtos digitais:
+
+Entrega automática (ex.: key-generator / API para enviar key por email / mostrar na tela após pagamento).
+
+Entrega manual (vendedor envia credenciais via área privada do pedido, com prazo para envio).
+
+Sistema de tickets/ suporte para disputas (abrir reembolso / finalizar disputa). 
+DFG
+
+Avaliação e reputação de vendedores (estrelas, reviews, número de vendas).
+
+Dashboard admin: gerenciar usuários, anúncios, retirar anúncios, ver tickets, métricas, pagamentos, relatórios de fraudes.
+
+Regras de garantia/estornos e fluxo de reembolso (7–30 dias configurável). 
+DFG
+
+V1 (após MVP)
+
+Verificação KYC parcial para vendedores (documentos) e selo “vendedor verificado”
+
+Suporte a múltiplas moedas e integração PIX / cartão / boleto (para Brasil) e PayPal / Stripe (internacional).
+
+Automatização com webhooks para entrega/empacotamento de keys (integração com fornecedores de keys).
+
+Sistema de promoções, cupons e “vendas em massa” (bulk upload/CSV).
+
+Painel de analytics para vendedores (vendas, conversão, tickets).
+
+Sistema de afiliação / programa de indicação.
+
+Integração com serviços anti-fraude (ex.: verificação de IPs, detecção de contas sockpuppet).
+
+Mobile-friendly & PWA.
+
+Nice-to-have / Futuro
+
+App mobile nativo (iOS/Android).
+
+Integrações com marketplaces concorrentes (importação de anúncios).
+
+API pública (read-only para catálogos).
+
+Ferramentas de arbitragem automática (bot para resolver compras em massa).
+
+2) Requisitos não-funcionais
+
+Escalabilidade (usar containers + autoscaling).
+
+Alta disponibilidade para checkouts e entrega de keys.
+
+Segurança: criptografia at-rest para credenciais, TLS em trânsito, hashing seguro de senhas (bcrypt/argon2), proteção contra SQLi/XSS/CSRF.
+
+Logs de auditoria para disputas.
+
+Conformidade legal: termos de uso e política de devolução; atenção a produtos que violem ToS de plataformas (Steam, Riot, etc.). (observação: há reclamações públicas sobre atrasos/entregas — planejar SLA e políticas claras). 
+Reclame Aqui
+
+3) Sugestão de arquitetura / stack (recomendado)
+
+Frontend: React (Vite) + Next.js (SSR para SEO) ou Vue/Nuxt. Styling: Tailwind.
+
+Backend: Node.js (NestJS/Express) ou Python (FastAPI).
+
+Banco: PostgreSQL (transações) + Redis (cache + filas).
+
+Storage: S3-compatible (imagens).
+
+Mensageria / tarefas: RabbitMQ ou BullMQ (Redis) para entrega automática e jobs.
+
+Payment gateway: integrar Stripe + provider local (Pix via Gerencianet/Pagar.me) + carteira interna.
+
+Infra: Docker + Kubernetes (GKE/EKS) ou Render/Vercel para frontend + backend em containers.
+
+Observability: Prometheus + Grafana + Sentry.
+
+CI/CD: GitHub Actions.
+
+WAF / Proteção DDoS: Cloudflare.
+
+4) Modelagem de dados (exemplo simplificado — tabelas principais)
+
+users: id, name, email, password_hash, role (buyer/seller/both), verified_at, rating, created_at
+sellers_profile: user_id → store_name, bio, kyc_status, total_sales, reputation_score
+products: id, seller_id, title, description, category, game, price, stock, delivery_type (auto/manual/key), auto_delivery_payload (json), guarantee_days, images[], created_at, active
+orders: id, buyer_id, product_id, seller_id, price, status (pending, paid, delivered, dispute, refunded), escrow_release_at, created_at
+deliveries: id, order_id, delivery_type, payload, delivered_at
+tickets: id, order_id, user_id, subject, message, status, created_at
+reviews: id, order_id, reviewer_id, seller_id, rating, comment
+transactions: id, order_id, amount, method, status, provider_tx_id, created_at
+
+Inclua índices em: products (category, game, price), orders (status), users (email).
+
+5) APIs principais (exemplos)
+
+POST /auth/register, POST /auth/login, GET /auth/me
+
+GET /products (filtros: category, game, price_min, price_max, delivery_type, verified)
+
+GET /products/:id
+
+POST /products (vendedor)
+
+POST /orders → cria pedido e inicia fluxo escrow
+
+POST /orders/:id/confirm-delivery (seller/buyer)
+
+POST /webhooks/payment (provider webhook)
+
+POST /tickets / GET /tickets/:id
+
+POST /admin/products/:id/ban
+
+Forneça OpenAPI spec como entrega.
+
+6) Entrega automática de keys — fluxo técnico
+
+Vendedor cadastra produto com delivery_type = automatic e configura auto_delivery_payload que pode ser:
+
+Lista de keys (CSV) -> consumed sequentially
+
+Integração via API com fornecedor -> template de request + credentials
+
+Após pagamento confirmado pelo gateway e pagamento movido para escrow, backend chama job que:
+
+reserva uma key do estoque
+
+envia key para orders.delivery.payload e notifica comprador por email / área do pedido
+
+Se falta de keys → notificar vendedor + support ticket + opção de estorno automático.
+
+Todas as operações são idempotentes; criar webhook retry.
+
+7) Antifraude / moderação
+
+Rate limits por IP e dispositivo.
+
+Detector de anomalias: múltiplos cadastros do mesmo IP/email, vendas em massa de um produto suspeito.
+
+Sistema de reviews manual se itens tiverem denúncias.
+
+Processo de revisão KYC para vendedores de alto volume.
+
+Logs e evidências anexadas a tickets.
+
+8) UX / UI — páginas e componentes
+
+Homepage com destaques, categorias, filtros e sellers top. (inspire-se na homepage pública). 
+DFG
+
+Lista de categorias / landing pages por jogo.
+
+Página de produto (detalhes + CTA comprar + garantia + seller info).
+
+Painel vendedor (meus anúncios, criar anúncio, extrato, analytics).
+
+Painel comprador (minhas compras, meus tickets, wallet).
+
+Página “Como funciona” + FAQ + políticas (transparente sobre garantia, prazos). 
+DFG
+
+Sistema de destaque/selos: “Vendedor Certificado”, “Entrega Automática”, “Mais vendido”.
+
+9) Critérios de aceitação (MVP)
+
+Usuário consegue criar conta, listar produto e realizar compra com fluxo de escrow ativo.
+
+Produto com delivery_type=automatic entrega a key ao comprador imediatamente após pagamento (simulado para testes).
+
+Admin consegue ver e resolver tickets.
+
+Testes E2E cobrindo cadastro, listagem, compra, entrega e disputa.
+
+Documentação da API (OpenAPI) + scripts de seed com 20 produtos fictícios.
+
+10) Entregáveis e timeline sugerida (entregável para o agent)
+
+Análise automática do site de referência (extraia todas as páginas públicas e exemplos de anúncios). 
+DFG
++1
+
+Wireframes do fluxo crítico (Figma/HTML).
+
+Código do frontend + backend em repositório (branch mvp) com README e scripts de deploy.
+
+Postman collection / OpenAPI.
+
+Testes automatizados básicos e checklist de segurança.
+
+Script de seed para demo com 50 anúncios (misto: automatic/manual).
+
+Documento de operações: políticas de garantia, SLA de suporte, e playbook de fraude.
+
+11) Observações legais e comerciais (para o agent avisar ao time)
+
+Muitos itens (contas, chaves, smurfs) podem violar termos de serviço de plataformas (Steam, Riot, Valorant etc.) — aconselhar consultar jurídicos antes de permitir a venda em larga escala.
+
+Prepare mecanismos de retirada rápida de anúncios que violem regras e responder reclamações (há histórico de reclamações públicas — planejar SLA de suporte). 
+Reclame Aqui
+
+12) Tarefas iniciais para o agent (deliver-first sprint)
+
+Raspar/baixar sitemap e páginas públicas do site de referência para análise de conteúdo. 
+DFG
+
+Gerar inventário de tipos de produto e modelos de páginas (20 exemplos).
+
+Gerar protótipo de alta fidelidade da homepage, página de produto e painel vendedor.
+
+Criar skeleton do backend com endpoints essenciais e scripts de seed.
+
+Entregar documento de políticas (garantia, disputa, reembolso).
+
+13) Prompts internos (para sub-agents)
+
+“Sub-agent A — analise a homepage e gere um catálogo de 30 tipos de anúncios distintos com fields exatos (ex.: champs, skins, rank, região, garantias).” 
+DFG
++1
+
+“Sub-agent B — gere OpenAPI para endpoints de produtos, orders, tickets conforme modelagem.”
+
+“Sub-agent C — crie workflow de entrega automática (pseudocódigo + jobs com idempotência).”
+
+“Sub-agent D — crie testes automatizados (Cypress / Playwright) simulando compra, entrega e disputa.”
+
+14) Métricas de sucesso (exemplos)
+
+Tempo médio de entrega para produtos automáticos < 1 min.
+
+Taxa de resolução de tickets em 72h < 80% (meta).
+
+Taxa de reembolso < 3% (meta inicial).
+
+Uptime 99.9% para endpoints de checkout.
+
+15) Perguntas que o agent não deve fazer (execute por aproximação)
+
+Se não conseguir obter algum dado do site de referência, improvise com padrões do mercado (ex.: garantias 7–30 dias, entrega automática para keys, Pix/cartão para pagamentos), e documente suposições.
+
+Observações finais ao agent
+
+Priorize segurança, políticas claras e um bom sistema de suporte (tickets) — marketplaces desse nicho têm risco de disputa. 
+DFG
++1
+
+Entregue artefatos reproducíveis (repo + infra as code + seed data + OpenAPI + protótipos UI).
